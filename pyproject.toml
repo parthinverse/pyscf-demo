@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyscf-demo"
+version = "0.1.0"
+description = "Clean CLI demo that verifies a PySCF environment and runs baseline quantum chemistry calculations."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+    { name = "parthinverse" },
+]
+keywords = ["pyscf", "quantum-chemistry", "cli", "hartree-fock", "dft", "mp2"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Chemistry",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "pyscf>=2.4",
+]
+
+[project.optional-dependencies]
+checkpoint = ["h5py>=3.8"]
+
+[project.urls]
+Homepage = "https://github.com/parthinverse/pyscf-demo"
+Repository = "https://github.com/parthinverse/pyscf-demo"
+Issues = "https://github.com/parthinverse/pyscf-demo/issues"
+
+[project.scripts]
+pyscf-demo = "pyscf_demo.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

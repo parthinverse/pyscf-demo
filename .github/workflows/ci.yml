@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install package and dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e . --no-deps
+
+      - name: Run full unit test suite
+        run: python -m unittest discover -s tests -v
+
+      - name: Verify CLI execution and ±1e-6 Eh reference accuracy
+        run: |
+          pyscf-demo verify
+          pyscf-demo demo --molecule h2o --basis sto-3g --method rhf --json-out results/h2o_rhf.json
+          python -c '
+          import json
+          data = json.load(open("results/h2o_rhf.json", encoding="utf-8"))
+          assert data["schema_version"] == "1.0"
+          assert data["environment"]["passed"] is True
+          calc = data["calculation"]
+          assert calc["converged"] is True
+          assert abs(calc["mulliken_charge_sum"]) < 1e-6
+          assert abs(calc["total_energy_eh"] - (-74.96302314)) <= 1e-6
+          print("CLI reference check passed:", calc["total_energy_eh"], "Eh")
+          '
+
+      - name: Verify graceful error exit codes (1 and 3)
+        run: |
+          set +e
+          pyscf-demo run --skip-checks --molecule h2o --max-cycle 1
+          code=$?
+          if [ "$code" -ne 1 ]; then
+            echo "Expected exit code 1 for non-convergence, got $code" >&2
+            exit 1
+          fi
+
+          python -c '
+          import sys
+          sys.modules["pyscf"] = None
+          from pyscf_demo.cli import main
+          raise SystemExit(main(["verify"]))
+          '
+          code=$?
+          if [ "$code" -ne 3 ]; then
+            echo "Expected exit code 3 for missing dependency, got $code" >&2
+            exit 1
+          fi
+          set -e
+
+      - name: Upload structured result artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pyscf-demo-result-py${{ matrix.python-version }}
+          path: results/h2o_rhf.json
+
+  docker:
+    name: Docker build & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t pyscf-demo:ci .
+
+      - name: Run CLI demo inside container
+        run: docker run --rm pyscf-demo:ci pyscf-demo demo --molecule h2o --basis sto-3g --method rhf
+
+      - name: Run unit tests inside container
+        run: docker run --rm pyscf-demo:ci python -m unittest discover -s tests -v
+
+      - name: Verify exit codes inside container
+        run: |
+          set +e
+          docker run --rm pyscf-demo:ci pyscf-demo run --skip-checks --molecule h2o --max-cycle 1
+          code=$?
+          if [ "$code" -ne 1 ]; then
+            echo "Expected exit code 1 inside container, got $code" >&2
+            exit 1
+          fi
+
+          docker run --rm pyscf-demo:ci python -c '
+          import sys
+          sys.modules["pyscf"] = None
+          from pyscf_demo.cli import main
+          raise SystemExit(main(["verify"]))
+          '
+          code=$?
+          if [ "$code" -ne 3 ]; then
+            echo "Expected exit code 3 inside container, got $code" >&2
+            exit 1
+          fi
+          set -e

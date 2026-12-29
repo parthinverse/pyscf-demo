@@ -1,0 +1,19 @@
+# Version control & CI
+.git/
+.github/
+
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Generated demo artifacts & scratch files
+results/
+*.json
+*.chk
+.DS_Store
